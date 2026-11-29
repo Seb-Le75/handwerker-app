@@ -30,6 +30,7 @@ import {
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { createId, formatCustomerName, formatAddress } from "@/lib/utils";
 import { localDateKey } from "@/lib/jobs";
+import { isLegalConsentComplete } from "@/lib/legal";
 import { normalizeMaterialUnit } from "@/lib/materials";
 import type {
   CostCategory,
@@ -181,7 +182,8 @@ export function JobWizard({
         scheduledDate: editable.scheduledDate || localDateKey(),
         scheduledStartTime: editable.scheduledStartTime || editable.startTime || "08:00"
       });
-      setStep(initialStep ?? 3);
+      const requestedStep = initialStep ?? 3;
+      setStep(requestedStep > 2 && !isLegalConsentComplete(existing.legal) ? 2 : requestedStep);
     });
   }, [editJobId, initialStep, jobs, jobsHydrated]);
 
@@ -222,6 +224,29 @@ export function JobWizard({
     };
     setJobs([abortedJob, ...jobs]);
     router.push("/jobs");
+  }
+
+  function confirmLegalAndBeginWork() {
+    if (!editJobId || !isLegalConsentComplete(draft.legal)) return;
+    const now = new Date();
+    const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const existing = jobs.find((job) => job.id === editJobId);
+    const startTime = existing?.startTime || currentTime;
+
+    setJobs(
+      jobs.map((job) =>
+        job.id === editJobId
+          ? {
+              ...job,
+              legal: draft.legal,
+              progress: "In Arbeit",
+              startTime
+            }
+          : job
+      )
+    );
+    setDraft((current) => ({ ...current, startTime }));
+    setStep(initialStep && initialStep > 2 ? initialStep : 3);
   }
 
   function updateMaterialLine(lineId: string, next: Partial<JobMaterialLine>) {
@@ -371,6 +396,11 @@ export function JobWizard({
           <Button type="button" size="lg" variant="outline" onClick={abortJob}>
             <OctagonX className="h-5 w-5" />
             Auftrag beenden
+          </Button>
+        ) : editJobId && step === 2 ? (
+          <Button type="button" size="lg" disabled={!canContinue} onClick={confirmLegalAndBeginWork}>
+            Rechtliches bestätigen und Auftrag starten
+            <ArrowRight className="h-5 w-5" />
           </Button>
         ) : editJobId && step === 6 ? (
           <Button type="button" size="lg" disabled={!canContinue} onClick={() => setStep(7)}>

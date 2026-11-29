@@ -11,6 +11,7 @@ import {
   Phone,
   Play,
   Route,
+  ShieldCheck,
   Wrench
 } from "lucide-react";
 
@@ -20,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { mockCustomers, mockJobs } from "@/data/mock";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { compareJobsByAppointment, jobProgressLabel, localDateKey, scheduledDate, scheduledTime } from "@/lib/jobs";
+import { isLegalConsentComplete } from "@/lib/legal";
 import { formatAddress, formatCustomerName } from "@/lib/utils";
 import type { Customer, Job, JobProgress } from "@/types";
 
@@ -49,6 +51,10 @@ export function Dashboard() {
   }
 
   function beginWork(job: Job) {
+    if (!isLegalConsentComplete(job.legal)) {
+      router.push(`/new?jobId=${encodeURIComponent(job.id)}&step=legal`);
+      return;
+    }
     updateProgress(job, "In Arbeit");
     router.push(`/new?jobId=${encodeURIComponent(job.id)}&step=work`);
   }
@@ -161,6 +167,7 @@ function NextJobCard({
 }) {
   const address = formatAddress(customer);
   const progress = jobProgressLabel(job);
+  const legalComplete = isLegalConsentComplete(job.legal);
 
   return (
     <Card className="overflow-hidden border-primary/30 shadow-md">
@@ -218,8 +225,8 @@ function NextJobCard({
           ) : null}
           {progress !== "In Arbeit" ? (
             <Button type="button" size="lg" onClick={onBegin}>
-              <Play className="h-5 w-5" />
-              Arbeit beginnen
+              {legalComplete ? <Play className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
+              {legalComplete ? "Arbeit beginnen" : "Rechtliches bestätigen"}
             </Button>
           ) : (
             <Button asChild size="lg">
@@ -230,6 +237,12 @@ function NextJobCard({
             </Button>
           )}
         </div>
+
+        {!legalComplete ? (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            Vor Arbeitsbeginn müssen die rechtlichen Hinweise bestätigt und vom Kunden unterschrieben werden.
+          </div>
+        ) : null}
 
         <Button asChild variant="ghost" className="justify-self-start">
           <Link href={`/jobs/${job.id}`}>

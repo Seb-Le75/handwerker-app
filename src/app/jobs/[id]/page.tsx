@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { mockCustomers, mockJobs } from "@/data/mock";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { formatAppointment, jobProgressLabel } from "@/lib/jobs";
+import { isLegalConsentComplete } from "@/lib/legal";
 import { formatCustomerName, formatDateTime, formatAddress } from "@/lib/utils";
 import type { CostCategory, Customer, Job } from "@/types";
 
@@ -97,6 +98,7 @@ export default function JobDetailPage() {
   const materialSum = materialLines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const toolLines = (job.tools ?? []).filter((line) => line.toolName);
   const toolSum = toolLines.reduce((sum, line) => sum + line.quantity * line.costRate, 0);
+  const legalComplete = isLegalConsentComplete(job.legal);
 
   return (
     <AppShell>
@@ -112,7 +114,11 @@ export default function JobDetailPage() {
             <Button asChild size="lg">
               <Link href={`/new?jobId=${encodeURIComponent(job.id)}&step=acceptance`}>
                 <Wrench className="h-5 w-5" />
-                {job.status === "Abgeschlossen" ? "Abnahme bearbeiten" : "Einsatz abschließen"}
+                {job.status === "Abgeschlossen"
+                  ? "Abnahme bearbeiten"
+                  : legalComplete
+                    ? "Einsatz abschließen"
+                    : "Rechtliches bestätigen"}
               </Link>
             </Button>
             <Button asChild variant="outline">
