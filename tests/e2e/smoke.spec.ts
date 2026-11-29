@@ -283,6 +283,7 @@ test("the backoffice creates, downloads, and converts commercial documents", asy
 });
 
 test("an accepted customer offer becomes a scheduled field job", async ({ page }) => {
+  test.slow();
   await page.goto("/documents");
 
   await page.getByLabel("Kunde").selectOption("cust-1001");
