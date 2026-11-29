@@ -312,8 +312,12 @@ test("an accepted customer offer becomes a scheduled field job", async ({ page }
 
   await page.goto("/planning");
   await expect(page.getByRole("heading", { name: "Wochenplanung" })).toBeVisible();
-  await expect(page.getByText("Marlene Schneider")).toBeVisible();
-  await page.getByText("Marlene Schneider").click();
+  const plannedJob = page
+    .locator("button")
+    .filter({ hasText: "Marlene Schneider" })
+    .filter({ hasText: "Installation einer neuen Heizungsanlage" });
+  await expect(plannedJob).toBeVisible();
+  await plannedJob.click();
   await expect(page.getByRole("heading", { name: "Planung bearbeiten" })).toBeVisible();
   await expect(page.getByLabel("Startzeit")).toHaveValue("10:15");
 
