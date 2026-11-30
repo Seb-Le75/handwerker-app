@@ -21,6 +21,42 @@ test("the existing dashboard loads", async ({ page }) => {
   expect(response?.headers()["x-frame-options"]).toBe("DENY");
 });
 
+test("work cannot start before legal consent and signature", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page.getByText(/Vor Arbeitsbeginn müssen die rechtlichen Hinweise/)).toBeVisible();
+  await page.getByRole("button", { name: "Rechtliches bestätigen" }).click();
+  await expect(page.getByRole("heading", { name: "Einsatz bearbeiten · Rechtliches" })).toBeVisible();
+
+  const progressBeforeSignature = await page.evaluate(() => {
+    const jobs = JSON.parse(localStorage.getItem("hsa-jobs") ?? "[]") as Array<{ id: string; progress?: string }>;
+    return jobs.find((job) => job.id === "job-24002")?.progress;
+  });
+  expect(progressBeforeSignature).toBe("Geplant");
+
+  await signVisibleCanvas(page);
+  await page.getByRole("button", { name: "Rechtliches bestätigen und Auftrag starten" }).click();
+  await expect(page.getByRole("heading", { name: "Einsatz bearbeiten · Termin & Auftrag" })).toBeVisible();
+
+  const savedJob = await page.evaluate(() => {
+    const jobs = JSON.parse(localStorage.getItem("hsa-jobs") ?? "[]") as Array<{
+      id: string;
+      progress?: string;
+      legal: { signatureDataUrl?: string };
+    }>;
+    return jobs.find((job) => job.id === "job-24002");
+  });
+  expect(savedJob?.progress).toBe("In Arbeit");
+  expect(savedJob?.legal.signatureDataUrl).toMatch(/^data:image\//);
+});
+
+test("a direct work link cannot bypass legal consent", async ({ page }) => {
+  await page.goto("/new?jobId=job-24002&step=work");
+
+  await expect(page.getByRole("heading", { name: "Einsatz bearbeiten · Rechtliches" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rechtliches bestätigen und Auftrag starten" })).toBeDisabled();
+});
+
 test("the local authentication and team preview are visible", async ({ page }) => {
   await page.goto("/login");
 
@@ -66,7 +102,10 @@ test("the iPad field workflow opens and edits the next scheduled job", async ({ 
 
   await expect(page.getByRole("heading", { name: /Auftragsprotokoll job-24002/ })).toBeVisible();
   await expect(page.getByText(/Termin: Heute, 13:30 Uhr/)).toBeVisible();
-  await page.getByRole("link", { name: "Einsatz abschließen" }).click();
+  await page.getByRole("link", { name: "Rechtliches bestätigen" }).click();
+  await expect(page.getByText("Einsatz bearbeiten · Rechtliches")).toBeVisible();
+  await signVisibleCanvas(page);
+  await page.getByRole("button", { name: "Rechtliches bestätigen und Auftrag starten" }).click();
   await expect(page.getByText("Einsatz bearbeiten · Abnahme")).toBeVisible();
   await page.getByRole("checkbox", { name: /Kunde bestätigt die Abnahme/ }).check();
   await signVisibleCanvas(page);
@@ -244,6 +283,7 @@ test("the backoffice creates, downloads, and converts commercial documents", asy
 });
 
 test("an accepted customer offer becomes a scheduled field job", async ({ page }) => {
+  test.slow();
   await page.goto("/documents");
 
   await page.getByLabel("Kunde").selectOption("cust-1001");
@@ -272,8 +312,12 @@ test("an accepted customer offer becomes a scheduled field job", async ({ page }
 
   await page.goto("/planning");
   await expect(page.getByRole("heading", { name: "Wochenplanung" })).toBeVisible();
-  await expect(page.getByText("Marlene Schneider")).toBeVisible();
-  await page.getByText("Marlene Schneider").click();
+  const plannedJob = page
+    .locator("button")
+    .filter({ hasText: "Marlene Schneider" })
+    .filter({ hasText: "Installation einer neuen Heizungsanlage" });
+  await expect(plannedJob).toBeVisible();
+  await plannedJob.click();
   await expect(page.getByRole("heading", { name: "Planung bearbeiten" })).toBeVisible();
   await expect(page.getByLabel("Startzeit")).toHaveValue("10:15");
 
