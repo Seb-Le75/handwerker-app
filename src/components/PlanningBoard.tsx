@@ -153,8 +153,8 @@ export function PlanningBoard() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="overflow-x-auto pb-5">
-          <div className="grid min-w-[1120px] grid-cols-7 gap-3">
+        <CardContent className="pb-5">
+          <div className="grid grid-cols-1 gap-3 lg:min-w-[1120px] lg:grid-cols-7">
             {dates.map((date) => {
               const dayJobs = openJobs
                 .filter((job) => job.scheduledDate === date)
